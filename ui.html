@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>devrembg - Offline background remover</title>
+<link rel="icon" href="/favicon.ico" type="image/png">
+<style>
+:root{--bg1:#fffaf0;--bg2:#fff0d1;--panel:rgba(255,255,255,.86);--raised:rgba(255,243,214,.8);--line:#f0d9a8;--text:#2a2012;--sub:#7b6a4e;
+--a:#f59e0b;--b:#f97316;--accent:#d98706;--on-accent:#2b1a00;--ok:#14a67a;--err:#e0364a;--run:#d98706;
+--chk1:#ffffff;--chk2:#ecdcb8;--shadow:0 4px 24px rgba(180,110,10,.10);--r:14px}
+[data-theme=dark]{--bg1:#17120a;--bg2:#0a0804;--panel:rgba(36,29,16,.78);--raised:rgba(13,10,5,.6);--line:#5a4620;--text:#fdf3df;--sub:#b5a283;
+--a:#fbbf24;--b:#f59e0b;--accent:#fbbf24;--ok:#2fd39a;--err:#ff5a6a;--run:#fbbf24;--chk1:#3a3220;--chk2:#2a2314;--shadow:0 4px 24px rgba(0,0,0,.4)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:14px;line-height:1.5;color:var(--text);background:linear-gradient(155deg,var(--bg1),var(--bg2)) fixed;overflow-x:hidden;padding-bottom:56px}
+#fx{position:fixed;inset:0;z-index:0;pointer-events:none}
+.top,.page,footer{position:relative;z-index:1}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+
+/* top bar */
+.top{background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1160px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:9px;flex:none}
+.brand h1{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent;margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.brand p{margin:0;font-size:12.5px;color:var(--sub)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--raised)}
+.btn.primary{background:linear-gradient(120deg,var(--a),var(--b));border-color:transparent;color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.07);background:linear-gradient(120deg,var(--a),var(--b))}
+.btn.wide{width:100%;height:44px}
+.btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+
+/* layout */
+.page{max-width:1160px;margin:0 auto;padding:28px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+.card{background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card+.card{margin-top:20px}
+.card-h{padding:16px 20px;border-bottom:1px solid var(--line)}
+.card-h h2{margin:0;font-size:15px;font-weight:650}
+.card-h p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+.card-b{padding:20px}
+.side{position:sticky;top:20px}
+.side .card-b{display:grid;gap:18px}
+
+/* drop zone */
+.drop{display:flex;align-items:center;gap:16px;padding:18px;border:1.5px dashed var(--line);border-radius:12px;background:var(--raised);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--a) 10%,var(--panel))}
+.drop svg{width:38px;height:38px;flex:none;color:var(--accent)}
+.drop b{display:block;font-size:14px}
+.drop span{font-size:12.5px;color:var(--sub)}
+.fileinfo{margin-top:12px;font-size:13px;color:var(--sub);min-height:20px;overflow-wrap:anywhere}
+
+/* preview */
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px}
+.pane-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px;font-weight:650}
+.pane-h small{font-weight:500;color:var(--sub)}
+.stage{position:relative;height:360px;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--raised)}
+.stage img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.stage .ph{padding:16px;text-align:center;font-size:13px;color:var(--sub)}
+.bg-checker{background-color:var(--chk1);background-image:linear-gradient(45deg,var(--chk2) 25%,transparent 25%,transparent 75%,var(--chk2) 75%),linear-gradient(45deg,var(--chk2) 25%,transparent 25%,transparent 75%,var(--chk2) 75%);background-size:20px 20px;background-position:0 0,10px 10px}
+.bg-white{background:#fff}.bg-black{background:#000}.bg-amber{background:#f59e0b}
+.busy{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:color-mix(in srgb,var(--bg1) 82%,transparent);backdrop-filter:blur(3px);font-weight:600;font-size:13px;text-align:center;padding:12px}
+.busy.on{display:flex}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--a);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bar{height:5px;width:70%;border-radius:9px;background:var(--raised);overflow:hidden}
+.bar i{display:block;height:100%;width:40%;border-radius:9px;background:linear-gradient(90deg,var(--a),var(--b));animation:slide 1.3s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-40%}100%{margin-left:100%}}
+.bgpick{display:flex;align-items:center;gap:8px;padding:0 20px 20px;flex-wrap:wrap}
+.bgpick .lbl{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:6px 12px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600;color:var(--sub);cursor:pointer}
+.chips button:hover{border-color:var(--accent);color:var(--text)}
+.chips button.on{border-color:var(--a);background:var(--a);color:var(--on-accent)}
+
+/* controls */
+.lbl{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.seg{display:flex;padding:3px;gap:3px;background:var(--raised);border:1px solid var(--line);border-radius:9px}
+.seg button{flex:1;border:0;background:transparent;color:var(--sub);padding:8px 10px;border-radius:7px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--a);color:var(--on-accent)}
+.note{margin-top:6px;font-size:12px;color:var(--sub)}
+.check{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+.check input{margin:3px 0 0;accent-color:var(--accent)}
+.check strong{display:block;font-size:13px}
+.check small{display:block;font-size:12px;line-height:1.4;color:var(--sub)}
+.check:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+select{width:100%;height:42px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;outline:none;cursor:pointer}
+select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.row2{display:grid;gap:10px}
+.msg{font-size:13px;color:var(--sub);overflow-wrap:anywhere}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+
+/* status bar */
+.statusbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--panel);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.sb-in{max-width:1160px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.sb-l{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
+.dot.busy{background:var(--run);animation:pulse 1s ease-in-out infinite}
+.dot.err{background:var(--err)}
+@keyframes pulse{50%{opacity:.35}}
+.sb-r{color:var(--sub);text-align:right}
+footer{max-width:1160px;margin:0 auto;padding:0 24px 28px;font-size:12px;color:var(--sub)}
+
+@media(prefers-reduced-motion:reduce){#fx{display:none}.spin,.bar i,.dot.busy{animation:none}}
+@media(max-width:900px){.page{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media(max-width:620px){.top-in,.page,footer,.sb-in{padding-left:14px;padding-right:14px}.compare{grid-template-columns:1fr}.stage{height:280px}.sb-r{display:none}}
+</style></head><body>
+<canvas id="fx"></canvas>
+<header class="top"><div class="top-in">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs><rect width="36" height="36" rx="8" fill="url(#lg)"/><circle cx="18" cy="13.4" r="5.4" fill="#fff"/><path d="M7.2 31.5c0-6 4.8-9.6 10.8-9.6s10.8 3.6 10.8 9.6z" fill="#fff"/></svg>
+    <div><h1>devrembg</h1><p>Offline background remover, runs on your CPU</p></div></div>
+  <button class="btn" id="theme" type="button">Dark mode</button>
+</div></header>
+
+<div class="page">
+<main>
+  <section class="card" aria-labelledby="pickH">
+    <div class="card-h"><h2 id="pickH">Choose an image</h2><p>JPG, PNG or WEBP. Nothing leaves your computer.</p></div>
+    <div class="card-b">
+      <label class="drop" id="drop" for="file" tabindex="0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18 5.5-5.5 3.5 3.5 2.5-2.5L20 18"/></svg>
+        <div><b>Browse or drop an image here</b><span>Large 1080p / 4K photos are fine; they are processed in the background.</span></div>
+      </label>
+      <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden">
+      <div class="fileinfo" id="fileinfo">No image selected.</div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="cmpH">
+    <div class="card-h"><h2 id="cmpH">Preview</h2><p>Original on the left, background-removed result on the right.</p></div>
+    <div class="compare">
+      <div>
+        <div class="pane-h">Original <small id="origDim"></small></div>
+        <div class="stage bg-white" id="origStage"><div class="ph" id="origPh">Your image appears here.</div><img id="origImg" class="hidden" alt="Original image"></div>
+      </div>
+      <div>
+        <div class="pane-h">Result <small id="resDim"></small></div>
+        <div class="stage bg-checker" id="resStage">
+          <div class="ph" id="resPh">The result appears here after processing.</div>
+          <img id="resImg" class="hidden" alt="Background-removed result">
+          <div class="busy" id="busy"><div class="spin"></div><div id="busyText">Processing...</div><div class="bar"><i></i></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="bgpick"><span class="lbl">Preview background</span>
+      <div class="chips" id="bgs"><button data-bg="checker" class="on" type="button">Checkerboard</button><button data-bg="white" type="button">White</button><button data-bg="black" type="button">Black</button><button data-bg="amber" type="button">Amber</button></div></div>
+  </section>
+</main>
+
+<aside class="side">
+  <section class="card" aria-labelledby="setH">
+    <div class="card-h"><h2 id="setH">Remove background</h2><p>Tuned for older CPUs.</p></div>
+    <div class="card-b">
+      <div><span class="lbl">Model</span>
+        <div class="seg" id="models"><button data-m="u2netp" class="on" type="button">Fast (u2netp)</button><button data-m="u2net" type="button">Accurate (u2net)</button></div>
+        <div class="note" id="modelNote">Checking models...</div></div>
+      <label class="check" for="matting"><input type="checkbox" id="matting">
+        <span><strong>Edge smoothing (alpha matting)</strong><small>Helps with hair and fur. Off by default because it is much slower on CPU, especially on large photos.</small></span></label>
+      <button class="btn primary wide" id="run" type="button" disabled>Remove background</button>
+      <div class="msg" id="runMsg"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="expH">
+    <div class="card-h"><h2 id="expH">Export</h2><p>Choose the quality before saving.</p></div>
+    <div class="card-b">
+      <div><label class="lbl" for="preset">Quality preset</label>
+        <select id="preset">
+          <option value="original">Original (Lossless PNG)</option>
+          <option value="high">High (Compressed WebP)</option>
+          <option value="medium">Medium (720p PNG)</option>
+        </select>
+        <div class="note" id="presetNote"></div></div>
+      <div class="row2">
+        <button class="btn primary wide" id="save" type="button" disabled>Save Image</button>
+        <button class="btn wide" id="dlb" type="button" disabled>Download via browser</button>
+      </div>
+      <div class="msg" id="saveMsg"></div>
+    </div>
+  </section>
+</aside>
+</div>
+<footer>By devenci.cd, 2026. Runs 100% locally with rembg + onnxruntime. Only edit images you own or have permission to use.</footer>
+
+<div class="statusbar" role="status" aria-live="polite"><div class="sb-in">
+  <div class="sb-l"><span class="dot" id="sbDot"></span><span id="sbText">Ready</span></div>
+  <div class="sb-r" id="sbRight"></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let model="u2netp",file=null,objUrl="",srcW=0,srcH=0,jobId="",processing=false,resultReady=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const J=b=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+
+// theme
+const root=document.documentElement;
+function setTheme(t){root.dataset.theme=t;$("theme").textContent=t==="dark"?"Light mode":"Dark mode";try{localStorage.setItem("dr-theme",t)}catch(e){}}
+let saved="light";try{saved=localStorage.getItem("dr-theme")||"light"}catch(e){}
+setTheme(saved);
+$("theme").onclick=()=>setTheme(root.dataset.theme==="dark"?"light":"dark");
+
+// background cubes + particles (amber)
+const cv=$("fx"),cx=cv.getContext("2d");let W,H,P=[];
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+addEventListener("resize",resize);resize();
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function mk(y){const cube=Math.random()<.55,s=cube?rnd(10,30):rnd(2,4);
+ return{cube,s,x:rnd(0,W),y:y?rnd(0,H):H+s,vx:rnd(-6,6),vy:-rnd(8,24),r:rnd(0,6.28),vr:rnd(-.4,.4),h:rnd(0,1),ph:rnd(0,6.28)}}
+for(let i=0;i<(innerWidth<600?16:32);i++)P.push(mk(true));
+let last=performance.now(),t=0;
+function frame(n){const dt=Math.min((n-last)/1000,.05);last=n;t+=dt;cx.clearRect(0,0,W,H);
+ const light=root.dataset.theme==="light";
+ P.forEach((p,i)=>{p.y+=p.vy*dt;p.x+=(p.vx+Math.sin(t*.6+p.ph)*4)*dt;p.r+=p.vr*dt;
+  if(p.y<-40)return P[i]=mk(false);
+  const c=`hsl(${30+p.h*22},95%,${light?55:62}%)`;
+  cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.strokeStyle=c;cx.fillStyle=c;
+  if(p.cube){cx.globalAlpha=.5;cx.lineWidth=1.2;cx.strokeRect(-p.s/2,-p.s/2,p.s,p.s);
+   cx.globalAlpha=.12;cx.fillRect(-p.s/2,-p.s/2,p.s,p.s);
+   cx.globalAlpha=.32;cx.strokeRect(-p.s*.25,-p.s*.25,p.s*.5,p.s*.5)}
+  else{cx.globalAlpha=.5;cx.beginPath();cx.arc(0,0,p.s,0,6.28);cx.fill()}
+  cx.restore()});
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+// status bar
+function setStatus(text,kind=""){$("sbText").textContent=text;$("sbDot").className="dot "+kind}
+
+// preview background
+$("bgs").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ [...$("bgs").children].forEach(x=>x.classList.toggle("on",x===b));
+ $("resStage").className="stage bg-"+b.dataset.bg};
+
+// file selection
+const ALLOWED=/\.(jpe?g|png|webp)$/i;
+function chooseFile(f){
+ if(!f)return;
+ if(!ALLOWED.test(f.name)){$("fileinfo").textContent="Unsupported file. Use JPG, PNG or WEBP.";return}
+ file=f;resultReady=false;jobId="";
+ if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);
+ const img=$("origImg");
+ img.onload=()=>{srcW=img.naturalWidth;srcH=img.naturalHeight;
+  $("origDim").textContent=`${srcW} x ${srcH}`;
+  $("fileinfo").textContent=`${f.name}  |  ${srcW} x ${srcH}  |  ${(f.size/1048576).toFixed(2)} MB`;updatePresetNote()};
+ img.onerror=()=>{$("fileinfo").textContent="That file could not be previewed. Try another image."};
+ img.src=objUrl;img.classList.remove("hidden");$("origPh").classList.add("hidden");
+ $("resImg").classList.add("hidden");$("resPh").classList.remove("hidden");$("resPh").textContent="Press Remove background to process.";$("resDim").textContent="";
+ $("run").disabled=processing;$("save").disabled=true;$("dlb").disabled=true;$("saveMsg").textContent="";$("runMsg").textContent="";
+ setStatus("Ready")}
+$("file").onchange=e=>{chooseFile(e.target.files[0]);e.target.value=""};
+const drop=$("drop");
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{if(!processing)chooseFile(e.dataTransfer.files[0])});
+drop.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("file").click()}});
+
+// models
+$("models").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ model=b.dataset.m;[...$("models").children].forEach(x=>x.classList.toggle("on",x===b));
+ fetch("/api/warm",J({model})).catch(()=>{});loadStatus()};
+async function loadStatus(){
+ try{const s=await (await fetch("/api/status")).json();const m=s.models[model];
+  let txt;
+  if(m.error)txt=m.error;
+  else if(m.loaded)txt="Model loaded and ready.";
+  else if(m.loading)txt=m.downloaded?"Loading model...":"Downloading model (first time only)...";
+  else txt=m.downloaded?"Model on disk; loads on first use.":"Not downloaded yet; downloads on first use (internet needed once).";
+  $("modelNote").textContent=txt;$("modelNote").style.color=m.error?"var(--err)":"";
+  $("sbRight").textContent=Object.entries(s.models).map(([k,v])=>`${k}: ${v.loaded?"ready":v.loading?"loading":v.downloaded?"on disk":"not downloaded"}`).join("  |  ")
+ }catch(e){$("modelNote").textContent="Server not reachable."}}
+loadStatus();setInterval(loadStatus,3000);
+
+// processing
+$("run").onclick=async()=>{
+ if(!file||processing)return;
+ processing=true;resultReady=false;$("run").disabled=true;$("save").disabled=true;$("dlb").disabled=true;
+ $("runMsg").textContent="";$("saveMsg").textContent="";
+ $("busy").classList.add("on");$("busyText").textContent="Starting...";
+ setStatus("Processing...","busy");
+ const started=performance.now();
+ try{
+  const fd=new FormData();fd.append("image",file);fd.append("model",model);fd.append("matting",$("matting").checked?"1":"0");
+  const r=await fetch("/api/process",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start processing.");
+  jobId=d.id;
+  while(true){
+   const jr=await fetch("/api/jobs/"+jobId);const j=await jr.json();if(!jr.ok)throw new Error(j.error||"Job lost.");
+   const secs=((performance.now()-started)/1000).toFixed(0);
+   if(j.state==="error")throw new Error(j.error||"Processing failed.");
+   if(j.state==="done"){
+    $("resImg").src="/api/preview/"+jobId+"?t="+Date.now();
+    await new Promise(res=>{$("resImg").onload=res;$("resImg").onerror=res});
+    $("resImg").classList.remove("hidden");$("resPh").classList.add("hidden");
+    $("resDim").textContent=`${j.width} x ${j.height}`;resultReady=true;
+    setStatus(`Done (took ${Number(j.took).toFixed(1)}s)`);
+    $("runMsg").className="msg ok";$("runMsg").textContent="Background removed. Choose a preset and save.";
+    break}
+   const stage=j.state==="queued"?"Waiting":j.stage;
+   $("busyText").textContent=`${stage}... ${secs}s`;setStatus(`Processing... ${stage} (${secs}s)`,"busy");
+   await sleep(400)}
+ }catch(e){setStatus("Error: "+(e.message||"failed"),"err");$("runMsg").className="msg err";$("runMsg").textContent=e.message||"Processing failed."}
+ finally{processing=false;$("busy").classList.remove("on");$("run").disabled=!file;$("save").disabled=!resultReady;$("dlb").disabled=!resultReady;loadStatus()}};
+
+// export
+function updatePresetNote(){const p=$("preset").value;let n="";
+ if(p==="original")n=srcW?`Full resolution (${srcW} x ${srcH}), lossless PNG.`:"Full input resolution, lossless PNG.";
+ else if(p==="high")n=srcW?`Full resolution (${srcW} x ${srcH}), WebP at 90% quality, keeps transparency.`:"Full input resolution, WebP 90%, keeps transparency.";
+ else{if(srcW){const s=Math.min(1,1280/Math.max(srcW,srcH));n=`Fits within 1280 x 1280: ${Math.round(srcW*s)} x ${Math.round(srcH*s)}, PNG.`}else n="Fits within 1280 x 1280, aspect ratio kept, PNG."}
+ $("presetNote").textContent=n}
+$("preset").onchange=updatePresetNote;updatePresetNote();
+
+$("save").onclick=async()=>{if(!resultReady)return;$("save").disabled=true;$("saveMsg").className="msg";$("saveMsg").textContent="Choose where to save in the window that opened...";
+ try{const r=await fetch("/api/save",J({id:jobId,preset:$("preset").value}));const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save.");
+  if(d.cancelled){$("saveMsg").textContent="Save cancelled."}
+  else{$("saveMsg").className="msg ok";$("saveMsg").textContent="Saved to "+d.saved;setStatus("Saved")}
+ }catch(e){$("saveMsg").className="msg err";$("saveMsg").textContent=e.message||"Could not save."}
+ $("save").disabled=!resultReady};
+$("dlb").onclick=()=>{if(!resultReady)return;
+ const a=document.createElement("a");a.href="/api/download/"+encodeURIComponent(jobId)+"?preset="+encodeURIComponent($("preset").value);
+ document.body.append(a);a.click();a.remove();$("saveMsg").className="msg ok";$("saveMsg").textContent="Download sent to your browser."};
+</script></body></html>

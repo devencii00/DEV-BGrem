@@ -1,0 +1,15 @@
+# Python bytecode and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Local settings and downloaded AI models
+/config.json
+/models/
+
+# Logs and operating-system metadata
+*.log
+Thumbs.db
+.DS_Store
