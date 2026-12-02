@@ -1,5 +1,9 @@
 # devrembg
 
+<p align="center">
+  <img src="assets/devrembg.png" alt="devrembg logo" width="128">
+</p>
+
 **devrembg** is a desktop-friendly, CPU-based image background remover. It runs a small web interface on your own computer and uses the `rembg` and ONNX Runtime projects to process images locally.
 
 ## Features
